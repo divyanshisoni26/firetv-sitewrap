@@ -222,6 +222,7 @@ public class MainActivity extends Activity {
         buildPanel();
         buildHud();
         buildSplash();
+        if (b == null && prefs.getBoolean("introSound", true)) playIntroSound();
         setContentView(root);
         web.requestFocus();
         root.post(new Runnable() { public void run() {
@@ -636,6 +637,13 @@ public class MainActivity extends Activity {
                 return false;
             }
         });
+        final TextView snd = addItem(l, soundLabel(), null);
+        snd.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+            boolean on = !prefs.getBoolean("introSound", true);
+            prefs.edit().putBoolean("introSound", on).apply();
+            snd.setText(soundLabel());
+            if (on) playIntroSound();
+        }});
         final TextView sl = addItem(l, sleepLabel(), null);
         sl.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { cycleSleep(); sl.setText(sleepLabel()); } });
         if (ADBLOCK) {
@@ -664,6 +672,7 @@ public class MainActivity extends Activity {
         long left = Math.max(0, (sleepAt - SystemClock.uptimeMillis()) / 60000 + 1);
         return "☾   Sleep timer: " + sleepMinutes + " min (" + left + " left)";
     }
+    String soundLabel() { return prefs.getBoolean("introSound", true) ? "♪   Intro sound: on" : "♪   Intro sound: off"; }
     String adLabel() { return adblockOn ? "⛨   Ad blocking: on" : "⛨   Ad blocking: off"; }
 
     static final int[] ZOOMS = {75, 85, 100, 115, 130, 150, 175, 200};
@@ -969,6 +978,70 @@ public class MainActivity extends Activity {
         return Color.rgb((int) (Color.red(a) * t + Color.red(b) * (1 - t)),
                 (int) (Color.green(a) * t + Color.green(b) * (1 - t)),
                 (int) (Color.blue(a) * t + Color.blue(b) * (1 - t)));
+    }
+
+    // ================================================================ intro sound
+
+    // An original intro sound made in code (no audio file): a soft low boom, a shimmering chord
+    // that swells in, and four rising chime notes. About 3 s, to match the northern-lights intro.
+    static short[] introSound(int rate) {
+        int n = (int) (rate * 3.2);
+        float[] out = new float[n];
+        double twoPi = 2 * Math.PI;
+        double ph = 0;
+        for (int i = 0; i < (int) (rate * 1.6); i++) {           // low boom, 95 -> 48 Hz
+            double t = i / (double) rate;
+            double f = 48 + 47 * Math.exp(-t * 6);
+            ph += twoPi * f / rate;
+            double env = Math.min(1.0, t / 0.012) * Math.exp(-t * 2.6);
+            out[i] += (float) (0.55 * env * Math.sin(ph));
+        }
+        double[] chord = {110.0, 164.81, 220.0, 277.18, 329.63, 493.88};
+        for (int k = 0; k < chord.length; k++) {                  // shimmering chord
+            for (int s = -1; s <= 1; s += 2) {
+                double ff = chord[k] + s * 0.6 * (1 + k * 0.3);
+                for (int i = (int) (rate * 0.15); i < n; i++) {
+                    double t = i / (double) rate - 0.15;
+                    double att = Math.min(1.0, t / 0.9); att *= att;
+                    double rel = t < 1.9 ? 1.0 : Math.max(0.0, 1 - (t - 1.9) / 1.15);
+                    double trem = 0.85 + 0.15 * Math.sin(twoPi * (3.1 + k * 0.4) * t);
+                    out[i] += (float) (0.045 * att * rel * trem * Math.sin(twoPi * ff * t + k));
+                }
+            }
+        }
+        double[][] chimes = {{0.55, 659.25}, {0.72, 880.0}, {0.89, 1108.73}, {1.06, 1318.51}};
+        for (double[] c : chimes) {                               // rising chimes
+            int s0 = (int) (rate * c[0]);
+            for (int i = s0; i < Math.min(n, s0 + (int) (rate * 1.8)); i++) {
+                double t = (i - s0) / (double) rate;
+                double env = Math.min(1.0, t / 0.004) * Math.exp(-t * 3.2);
+                out[i] += (float) (0.12 * env * (Math.sin(twoPi * c[1] * t) + 0.35 * Math.sin(twoPi * c[1] * 2.76 * t) * Math.exp(-t * 6)));
+            }
+        }
+        float peak = 1e-6f;
+        for (float v : out) peak = Math.max(peak, Math.abs(v));
+        int fade = (int) (rate * 0.05);
+        short[] pcm = new short[n];
+        for (int i = 0; i < n; i++) pcm[i] = (short) (32767 * 0.7f * out[i] / peak * Math.min(1f, (n - 1 - i) / (float) fade));
+        return pcm;
+    }
+
+    void playIntroSound() {
+        new Thread(new Runnable() { public void run() {
+            try {
+                int rate = 44100;
+                short[] pcm = introSound(rate);
+                final android.media.AudioTrack track = new android.media.AudioTrack(AudioManager.STREAM_MUSIC, rate,
+                        android.media.AudioFormat.CHANNEL_OUT_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT,
+                        pcm.length * 2, android.media.AudioTrack.MODE_STATIC);
+                track.write(pcm, 0, pcm.length);
+                track.play();
+                hnd.postDelayed(new Runnable() { public void run() {
+                    try { track.stop(); } catch (Exception e) { }
+                    track.release();
+                }}, 3800);
+            } catch (Exception e) { }
+        }}).start();
     }
 
     // ================================================================ custom views

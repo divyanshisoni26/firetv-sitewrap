@@ -6,8 +6,8 @@ No Android Studio and no Gradle: one small shell script builds a signed APK, and
 
 ## What you get
 
-- **Animated northern-lights intro** that stays up until the site has drawn its content, a loading bar in the site's own colours, and a **"can't reach the site" page** with Try again / Home / Exit that reloads by itself when the network comes back.
-- **Slide-in menu** (press **Menu**): home, back / forward, reload, remote mode, text size, sleep timer, ad blocking, check for updates, clear cookies & data, exit.
+- **Animated northern-lights intro** with its own opening sound (turn it off in the menu), which stays up until the site has drawn its content, a loading bar in the site's own colours, and a **"can't reach the site" page** with Try again / Home / Exit that reloads by itself when the network comes back.
+- **Slide-in menu** (press **Menu**): home, back / forward, reload, remote mode, text size, intro sound, sleep timer, ad blocking, check for updates, clear cookies & data, exit.
 - **Remembers the last page** you were on.
 - **Screen stays on only while a video plays**, so the Fire TV screensaver still works on menus.
 - **Press Back twice to exit**, so you don't leave by accident.
