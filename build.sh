@@ -67,6 +67,9 @@ def java_str(s):
     out = []
     for ch in s:
         if ch in '\\"': out.append('\\' + ch)
+        elif ch == '\n': out.append('\\n')      # never \u000a: Java turns that into a real line break
+        elif ch == '\r': out.append('\\r')
+        elif ch == '\t': out.append('\\t')
         elif ord(ch) < 0x20 or ord(ch) > 0x7e: out.append('\\u%04x' % ord(ch))
         else: out.append(ch)
     return ''.join(out)
@@ -86,7 +89,8 @@ fill(tpl + '/AndroidManifest.xml', w + '/AndroidManifest.xml',
 fill(tpl + '/MainActivity.java', w + '/src/com/sitewrap/app/MainActivity.java',
      {'@APPNAME@': java_str(name), '@URL@': java_str(url), '@CURSOR@': cursor, '@URLBAR@': urlbar,
       '@UA@': java_str(ua), '@ZOOM@': zoom, '@LOCK@': lock, '@ADBLOCK@': adblock,
-      '@UPDATE_REPO@': java_str(repo), '@UPDATE_TAG@': java_str(tag), '@VERSIONCODE@': vcode, '@ACCENT@': accent})
+      '@UPDATE_REPO@': java_str(repo), '@UPDATE_TAG@': java_str(tag), '@VERSIONCODE@': vcode, '@ACCENT@': accent,
+      '@PAGEJS@': java_str(open(tpl + '/page.js', encoding='utf-8').read().replace('__ACCENT__', '#' + accent[-6:]))})
 PY
 
 # Run a step, show its output minus noise, and stop the build if it fails.

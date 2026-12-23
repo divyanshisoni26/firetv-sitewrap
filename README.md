@@ -6,7 +6,7 @@ No Android Studio and no Gradle: one small shell script builds a signed APK, and
 
 ## What you get
 
-- **Splash screen and loading bar** in the site's own colours, and a **"can't reach the site" page** with Try again / Home / Exit that reloads by itself when the network comes back.
+- **Animated northern-lights intro**, a loading bar in the site's own colours, and a **"can't reach the site" page** with Try again / Home / Exit that reloads by itself when the network comes back.
 - **Slide-in menu** (press **Menu**): home, back / forward, reload, remote mode, text size, sleep timer, ad blocking, check for updates, clear cookies & data, exit.
 - **Remembers the last page** you were on.
 - **Screen stays on only while a video plays**, so the Fire TV screensaver still works on menus.
@@ -34,7 +34,10 @@ The **browser build** (`browser` option) is meant for sites that were not design
 
 - **Search or type address** and **bookmarks** in the menu (in the bookmark list, press Right to delete one).
 - Items that only look clickable are made selectable with the arrows and outlined in the app's colour; Centre clicks the selected item, or plays/pauses the video if nothing is selected.
-- The app moves between items itself and never passes the arrow keys to the page, so a site's video player can't take them over (for example Up / Down changing the volume).
+- The app moves between items itself and never passes the arrow keys to the page, so a site's video player can't take them over (for example Up / Down changing the volume). Video controls that hide themselves stay visible while you move around.
+- When a site opens a menu or dialog (for example a player's Servers list), the arrows stay inside it, and Back closes it and returns to where you were.
+- Centre sends a real tap to the selected item, so buttons such as Fullscreen work.
+- Picture-in-picture buttons are hidden: picture-in-picture can't work inside an Android web view.
 
 ## Build an app with GitHub Actions (no tools needed)
 
@@ -131,7 +134,7 @@ The APK is written to `out/`. Options are environment variables: `URLBAR`, `AGEN
 
 ## How it works
 
-`tpl/MainActivity.java` is a full-screen `WebView` with remote-key handling, fullscreen video support, and a native interface (splash, menu, error page, pointer) drawn in code with no libraries. `make_icons.py` fetches the site's logo and draws the icon and banner in matching colours. `build.sh` fills in the templates, compiles, dexes, packages, aligns and signs. `ci/publish.sh` uploads each APK to a GitHub release named `app-<name>`, whose notes carry the version number the apps check for updates.
+`tpl/MainActivity.java` is a full-screen `WebView` with remote-key handling, fullscreen video support, and a native interface (intro, menu, error page, pointer) drawn in code with no libraries. `tpl/page.js` runs inside pages: D-pad navigation, focus outline, menu handling and the picture-in-picture blocker. `make_icons.py` fetches the site's logo and draws the icon and banner in matching colours. `build.sh` fills in the templates, compiles, dexes, packages, aligns and signs. `ci/publish.sh` uploads each APK to a GitHub release named `app-<name>`, whose notes carry the version number the apps check for updates.
 
 ## License
 

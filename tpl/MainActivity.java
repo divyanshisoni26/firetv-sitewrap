@@ -121,35 +121,9 @@ public class MainActivity extends Activity {
     }
     static final String PLAYING_JS = "(function(){var a=document.querySelectorAll('video');for(var i=0;i<a.length;i++){if(!a[i].paused&&!a[i].ended)return true;}return false;})()";
     static final String PAUSE_ALL_JS = "(function(){var a=document.querySelectorAll('video,audio');for(var i=0;i<a.length;i++)try{a[i].pause();}catch(e){}})()";
-    // Makes elements that only look clickable focusable with the D-pad, and outlines them when focused.
-    static String focusJs() {
-        String c = String.format("#%06X", ACCENT & 0xFFFFFF);
-        return "(function(){try{if(!document.getElementById('sw-st')){var st=document.createElement('style');st.id='sw-st';st.textContent='[data-sw]:focus,a:focus,button:focus,iframe:focus,video:focus,input:focus,select:focus,textarea:focus,[tabindex]:focus{outline:4px solid " + c + "!important;outline-offset:2px!important;border-radius:6px}';(document.head||document.documentElement).appendChild(st);}"
-            + "window.__sw=window.__sw||new WeakSet();var r=document.querySelectorAll('[onclick],[role=button],[role=link],[role=tab],[role=menuitem]');for(var i=0;i<r.length;i++){var e=r[i];if(e.tabIndex<0){e.setAttribute('tabindex','0');e.setAttribute('data-sw','1');}}"
-            + "var els=document.querySelectorAll('div,span,li,img,svg,i,p,label,section');var n=0;for(var j=0;j<els.length&&n<1500;j++){var x=els[j];if(window.__sw.has(x))continue;window.__sw.add(x);n++;if(x.tabIndex>=0)continue;if(x.closest('a,button,[data-sw]'))continue;if(getComputedStyle(x).cursor==='pointer'){x.setAttribute('tabindex','0');x.setAttribute('data-sw','1');}}}catch(e){}})()";
-    }
-    // Browser build: move focus to the nearest item in direction d (u/d/l/r) without sending the key to the page.
-    // Returns 'moved', 'scrolled', or 'pass' (a text box wants Left/Right itself).
-    static String navJs(char d) {
-        return "(function(d){try{var a=document.activeElement;if(a===document.body||a===document.documentElement)a=null;"
-            + "if(a){var t=(a.tagName||'').toUpperCase();if((t==='INPUT'||t==='TEXTAREA'||a.isContentEditable)&&(d==='l'||d==='r'))return 'pass';}"
-            + "var vw=innerWidth,vh=innerHeight,c;if(a){c=a.getBoundingClientRect();}else{var ex0=d==='l'?vw:0,ey0=d==='u'?vh:0;c=(d==='d'||d==='u')?{left:0,right:vw,top:ey0,bottom:ey0}:{left:ex0,right:ex0,top:0,bottom:vh};}"
-            + "var cx=(c.left+c.right)/2,cy=(c.top+c.bottom)/2;"
-            + "var els=document.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea,iframe,video,[tabindex]:not([tabindex=\"-1\"]),[contenteditable=true]');"
-            + "var best=null,bs=1e15,bp=0;for(var i=0;i<els.length;i++){var e=els[i];if(e===a||e.disabled)continue;var r=e.getBoundingClientRect();if(r.width<4||r.height<4)continue;"
-            + "if(a&&(a.contains(e)||e.contains(a)))continue;var ex=(r.left+r.right)/2,ey=(r.top+r.bottom)/2,p,o;"
-            + "if(d==='d'){if(r.top<c.bottom-2&&ey<=cy+2)continue;p=Math.max(0,r.top-c.bottom);o=Math.max(0,Math.max(r.left-c.right,c.left-r.right));}"
-            + "else if(d==='u'){if(r.bottom>c.top+2&&ey>=cy-2)continue;p=Math.max(0,c.top-r.bottom);o=Math.max(0,Math.max(r.left-c.right,c.left-r.right));}"
-            + "else if(d==='r'){if(r.left<c.right-2&&ex<=cx+2)continue;p=Math.max(0,r.left-c.right);o=Math.max(0,Math.max(r.top-c.bottom,c.top-r.bottom));}"
-            + "else{if(r.right>c.left+2&&ex>=cx-2)continue;p=Math.max(0,c.left-r.right);o=Math.max(0,Math.max(r.top-c.bottom,c.top-r.bottom));}"
-            + "if(p>vh*2.5)continue;var s=p+o*3+(o>0?40:0);if(s<bs){var st=getComputedStyle(e);if(st.visibility==='hidden'||st.display==='none'||st.opacity==='0')continue;bs=s;bp=p;best=e;}}"
-            + "if(best&&(bp<vh*0.95||!a)){if(!best.hasAttribute('tabindex')&&best.tabIndex<0){best.setAttribute('tabindex','0');best.setAttribute('data-sw','1');}"
-            + "try{best.focus({preventScroll:true});}catch(x){best.focus();}var b=best.getBoundingClientRect();if(b.top<60||b.bottom>vh-60||b.left<0||b.right>vw)best.scrollIntoView({block:'center',inline:'center',behavior:'smooth'});return 'moved';}"
-            + "var dy=d==='d'?vh*0.45:d==='u'?-vh*0.45:0,dx=d==='r'?vw*0.45:d==='l'?-vw*0.45:0;window.scrollBy({top:dy,left:dx,behavior:'smooth'});return 'scrolled';}catch(x){return 'pass';}})('" + d + "')";
-    }
-
-    // Centre: click the focused element, else toggle the video, else 'pass' (send a real key).
-    static final String CENTER_JS = "(function(){var f=document.activeElement;if(f&&f!==document.body&&f!==document.documentElement){var t=(f.tagName||'').toUpperCase();if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT'||t==='IFRAME'||f.isContentEditable)return 'pass';if(t==='VIDEO'){if(f.paused){f.play();return 'played';}f.pause();return 'paused';}f.click();return 'clicked';}var a=document.querySelectorAll('video'),v=null;for(var i=0;i<a.length;i++){if(!a[i].paused){v=a[i];break;}}if(!v)v=a[0];if(!v)return 'pass';if(v.paused){v.play();return 'played';}v.pause();return 'paused';})()";
+    // Navigation, focus outline, picture-in-picture blocker and Back handling for pages: see tpl/page.js.
+    static final String PAGE_JS = "@PAGEJS@";
+    static String pageCall(String call) { return PAGE_JS + ";window.__sw." + call; }
 
     // ---- State ----
     final Handler hnd = new Handler(Looper.getMainLooper());
@@ -165,7 +139,8 @@ public class MainActivity extends Activity {
     boolean cursorMode = CURSOR_DEFAULT, inFs = false, menuLong = false, panelOpen = false;
     boolean firstLoadDone = false, mainFrameFailed = false, adblockOn = ADBLOCK, keepAwake = false;
     float cx, cy;
-    long lastBackAt = 0;
+    long lastBackAt = 0, navSentAt = 0;
+    boolean navBusy = false;
     int zoom = DEFAULT_ZOOM, sleepMinutes = 0;
     long sleepAt = 0;
     String baseHost;
@@ -175,13 +150,14 @@ public class MainActivity extends Activity {
         hud.animate().alpha(0f).translationY(dp(12)).setDuration(220).start();
     }};
     final Runnable videoPoll = new Runnable() { public void run() {
+        web.evaluateJavascript(pageCall("noPip()"), null);
         web.evaluateJavascript(PLAYING_JS, new ValueCallback<String>() {
             public void onReceiveValue(String r) { setKeepAwake(inFs || "true".equals(r)); }
         });
         hnd.postDelayed(this, 3000);
     }};
     final Runnable focusPoll = new Runnable() { public void run() {
-        web.evaluateJavascript(focusJs(), null);
+        web.evaluateJavascript(pageCall("sweep()"), null);
         hnd.postDelayed(this, 2500);
     }};
     final Runnable sleepRun = new Runnable() { public void run() {
@@ -337,43 +313,64 @@ public class MainActivity extends Activity {
         return l > 170 ? 0xFF101318 : Color.WHITE;
     }
 
+    static final long INTRO_MS = 3200;   // the intro plays at least this long
+    long splashAt;
+
     void buildSplash() {
         FrameLayout f = new FrameLayout(this);
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{blend(ACCENT, BG, 0.35f), BG, BG});
-        f.setBackground(g);
+        f.setBackgroundColor(0xFF02040A);
+        f.addView(new Aurora(this), match());
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setGravity(Gravity.CENTER_HORIZONTAL);
         ImageView icon = new ImageView(this);
         icon.setImageResource(getResources().getIdentifier("icon", "drawable", getPackageName()));
         icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        GradientDrawable clip = rounded(Color.TRANSPARENT, 36);
-        icon.setBackground(clip);
+        icon.setBackground(rounded(Color.TRANSPARENT, 36));
         icon.setClipToOutline(true);
-        icon.setElevation(dp(16));
-        col.addView(icon, new LinearLayout.LayoutParams(dp(150), dp(150)));
-        TextView name = text(APP_NAME, 34, TEXT, true);
-        name.setPadding(0, dp(28), 0, dp(26));
+        col.addView(icon, new LinearLayout.LayoutParams(dp(140), dp(140)));
+        TextView name = text(APP_NAME, 40, TEXT, true);
+        name.setPadding(dp(20), dp(26), dp(20), 0);
         name.setGravity(Gravity.CENTER);
+        name.setShadowLayer(dp(18), 0, 0, 0xCC2BFFB4);
+        name.setLetterSpacing(0.35f);
         col.addView(name, new LinearLayout.LayoutParams(-2, -2));
-        col.addView(new Shimmer(this), new LinearLayout.LayoutParams(dp(220), dp(5)));
         f.addView(col, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
-        TextView hint = text("MENU: options   ·   hold MENU: cursor mode", 14, DIM, false);
+        TextView hint = text("MENU: options   ·   hold MENU: cursor mode", 14, 0xB3FFFFFF, false);
         FrameLayout.LayoutParams hp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        hp.bottomMargin = dp(36);
+        hp.bottomMargin = dp(30);
         f.addView(hint, hp);
-        icon.setScaleX(0.7f); icon.setScaleY(0.7f); icon.setAlpha(0f);
-        icon.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(600).setInterpolator(new DecelerateInterpolator(2f)).start();
-        name.setAlpha(0f); name.setTranslationY(dp(14));
-        name.animate().alpha(1f).translationY(0).setStartDelay(200).setDuration(500).start();
+
+        // Icon rises out of the lights, then the name settles in.
+        icon.setAlpha(0f); icon.setScaleX(0.6f); icon.setScaleY(0.6f); icon.setTranslationY(dp(30));
+        icon.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0).setStartDelay(350).setDuration(900)
+                .setInterpolator(new DecelerateInterpolator(2.2f)).start();
+        name.setAlpha(0f);
+        name.animate().alpha(1f).setStartDelay(900).setDuration(900).start();
+        final TextView nm = name;
+        ValueAnimator spacing = ValueAnimator.ofFloat(0.35f, 0.06f);
+        spacing.setStartDelay(900);
+        spacing.setDuration(1300);
+        spacing.setInterpolator(new DecelerateInterpolator(2f));
+        spacing.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            public void onAnimationUpdate(ValueAnimator a) { nm.setLetterSpacing((Float) a.getAnimatedValue()); }
+        });
+        spacing.start();
+        hint.setAlpha(0f);
+        hint.animate().alpha(1f).setStartDelay(1600).setDuration(700).start();
         splash = f;
+        splashAt = SystemClock.uptimeMillis();
         root.addView(f, match());
     }
 
     void hideSplash() {
         if (splash == null || splash.getVisibility() != View.VISIBLE) return;
-        splash.animate().alpha(0f).setDuration(450).setListener(new AnimatorListenerAdapter() {
+        long left = INTRO_MS - (SystemClock.uptimeMillis() - splashAt);
+        if (left > 0) {   // let the intro finish first
+            hnd.postDelayed(new Runnable() { public void run() { hideSplash(); } }, left);
+            return;
+        }
+        splash.animate().alpha(0f).scaleX(1.06f).scaleY(1.06f).setDuration(600).setListener(new AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(Animator a) { splash.setVisibility(View.GONE); }
         }).start();
     }
@@ -904,7 +901,7 @@ public class MainActivity extends Activity {
                 firstLoadDone = true;
                 hnd.postDelayed(new Runnable() { public void run() { hideSplash(); } }, 250);
             }
-            if (BROWSER) v.evaluateJavascript(focusJs(), null);
+            v.evaluateJavascript(pageCall(BROWSER ? "sweep()" : "noPip()"), null);
         }
 
         @SuppressWarnings("deprecation")
@@ -995,21 +992,96 @@ public class MainActivity extends Activity {
         }
     }
 
-    // Animated bar on the splash screen.
-    class Shimmer extends View {
-        final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    // Northern lights for the intro: aurora curtains drawn small and scaled up (a soft glow that is
+    // cheap enough for a Fire TV stick), twinkling stars and a mountain skyline.
+    class Aurora extends View {
+        final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG), glow = new Paint(Paint.FILTER_BITMAP_FLAG), star = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final int[] colors = {0xFF2BFFB4, 0xFF32E1FF, 0xFF9B5CFF, 0xFF5BFF7A};
         final long t0 = SystemClock.uptimeMillis();
-        Shimmer(Context c) { super(c); }
+        Bitmap buf; Canvas bc; Shader sky; Path hills;
+        final Bitmap[] rays = new Bitmap[colors.length];   // one pre-drawn gradient ray per colour
+        final android.graphics.RectF rr = new android.graphics.RectF();
+        final android.graphics.Rect dst = new android.graphics.Rect();
+        float[] sx, sy, sr, sp;
+        Aurora(Context c) {
+            super(c);
+            glow.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.ADD));
+            star.setColor(Color.WHITE);
+            Paint p = new Paint();
+            for (int b = 0; b < colors.length; b++) {
+                rays[b] = Bitmap.createBitmap(1, 64, Bitmap.Config.ARGB_8888);
+                p.setShader(new LinearGradient(0, 0, 0, 64, new int[]{alpha(colors[b], 0), alpha(colors[b], 120), alpha(blend(colors[b], Color.WHITE, 0.6f), 245)},
+                        new float[]{0f, 0.7f, 1f}, Shader.TileMode.CLAMP));
+                new Canvas(rays[b]).drawRect(0, 0, 1, 64, p);
+            }
+        }
+        @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
+            if (w == 0 || h == 0) return;
+            buf = Bitmap.createBitmap(Math.max(64, w / 6), Math.max(36, h / 6), Bitmap.Config.ARGB_8888);
+            bc = new Canvas(buf);
+            sky = new LinearGradient(0, 0, 0, h, new int[]{0xFF01020A, 0xFF04102A, 0xFF0A2236, 0xFF06151C}, new float[]{0f, 0.45f, 0.8f, 1f}, Shader.TileMode.CLAMP);
+            java.util.Random r = new java.util.Random(7);
+            int n = 160;
+            sx = new float[n]; sy = new float[n]; sr = new float[n]; sp = new float[n];
+            for (int i = 0; i < n; i++) {
+                sx[i] = r.nextFloat() * w; sy[i] = r.nextFloat() * h * 0.75f;
+                sr[i] = dp(0.6f + r.nextFloat() * 1.3f); sp[i] = r.nextFloat() * 6.28f;
+            }
+            hills = new Path();
+            hills.moveTo(0, h);
+            for (int x = 0; x <= w; x += Math.max(4, w / 120)) {
+                float y = h * 0.86f - (float) (Math.sin(x * 0.004) * h * 0.04 + Math.sin(x * 0.011 + 1.3) * h * 0.025 + Math.abs(Math.sin(x * 0.0023 + 0.4)) * h * 0.08);
+                hills.lineTo(x, y);
+            }
+            hills.lineTo(w, h);
+            hills.close();
+        }
         @Override protected void onDraw(Canvas c) {
-            float w = getWidth(), h = getHeight();
-            p.setShader(null);
-            p.setColor(0x22FFFFFF);
-            c.drawRoundRect(0, 0, w, h, h / 2, h / 2, p);
-            float t = ((SystemClock.uptimeMillis() - t0) % 1400) / 1400f;
-            float x = -w * 0.4f + t * w * 1.4f;
-            p.setShader(new LinearGradient(x, 0, x + w * 0.4f, 0, new int[]{alpha(ACCENT, 0), ACCENT, alpha(ACCENT, 0)}, null, Shader.TileMode.CLAMP));
-            c.drawRoundRect(0, 0, w, h, h / 2, h / 2, p);
-            if (getVisibility() == View.VISIBLE && splash != null && splash.getVisibility() == View.VISIBLE) postInvalidateOnAnimation();
+            if (buf == null) return;
+            int w = getWidth(), h = getHeight();
+            float t = (SystemClock.uptimeMillis() - t0) / 1000f;
+            float fadeIn = Math.min(1f, t / 1.6f);
+
+            paint.setShader(sky);
+            c.drawRect(0, 0, w, h, paint);
+            paint.setShader(null);
+            for (int i = 0; i < sx.length; i++) {
+                star.setAlpha((int) (255 * (0.35f + 0.65f * Math.abs(Math.sin(t * 1.3f + sp[i])))));
+                c.drawCircle(sx[i], sy[i], sr[i], star);
+            }
+
+            // Aurora into the small buffer: each band is a curtain of vertical rays hanging from a wavy line.
+            buf.eraseColor(Color.TRANSPARENT);
+            int bw = buf.getWidth(), bh = buf.getHeight();
+            for (int b = 0; b < colors.length; b++) {
+                float base = bh * (0.22f + b * 0.09f), amp = bh * (0.07f + 0.03f * b), speed = 0.35f + b * 0.12f;
+                for (int x = 0; x < bw; x++) {
+                    float fx = x / (float) bw;
+                    float yLow = base + amp * (float) Math.sin(fx * 5.2f + t * speed + b * 1.7f)
+                            + amp * 0.5f * (float) Math.sin(fx * 11.3f - t * speed * 1.6f + b);
+                    float len = bh * (0.16f + 0.11f * (float) Math.sin(fx * 7.1f + t * 0.8f + b * 2.1f));
+                    float ray = 0.55f + 0.45f * (float) Math.sin(fx * 63f + t * 2.4f + b * 3f);
+                    float edge = (float) Math.sin(Math.PI * fx);           // fade towards the sides
+                    float a = 0.55f * ray * edge * fadeIn * (0.75f + 0.25f * (float) Math.sin(t * 0.9f + b));
+                    if (a <= 0.01f) continue;
+                    paint.setAlpha((int) (255 * Math.min(1f, a)));
+                    rr.set(x, yLow - len, x + 1.3f, yLow + 2);
+                    bc.drawBitmap(rays[b], null, rr, paint);
+                }
+            }
+            paint.setAlpha(255);
+            dst.set(0, 0, w, h);
+            c.drawBitmap(buf, null, dst, glow);
+            glow.setAlpha(110);
+            c.save();
+            c.scale(1.04f, 1.12f, w / 2f, h * 0.3f);   // a wider, softer copy for the glow
+            c.drawBitmap(buf, null, dst, glow);
+            c.restore();
+            glow.setAlpha(255);
+
+            paint.setColor(0xFF020509);
+            c.drawPath(hills, paint);
+            if (splash != null && splash.getVisibility() == View.VISIBLE) postInvalidateOnAnimation();
         }
     }
 
@@ -1089,6 +1161,12 @@ public class MainActivity extends Activity {
         final int k = e.getKeyCode();
         final boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
 
+        // Any key skips the rest of the intro once the page has loaded.
+        if (splash != null && splash.getVisibility() == View.VISIBLE && firstLoadDone && k != KeyEvent.KEYCODE_BACK) {
+            if (down) { splashAt = 0; hideSplash(); }
+            return true;
+        }
+
         // Menu: short press opens the menu, hold switches cursor / D-pad mode.
         if (k == KeyEvent.KEYCODE_MENU) {
             if (down && e.getRepeatCount() == 1) {
@@ -1118,8 +1196,15 @@ public class MainActivity extends Activity {
                 else if (panelOpen) closePanel();
                 else if (inFs) fsClient.onHideCustomView();
                 else if (errorView.getVisibility() == View.VISIBLE) { if (web.canGoBack()) { hideError(); web.goBack(); } else confirmExit(); }
-                else if (web.canGoBack()) web.goBack();
-                else confirmExit();
+                else if (BROWSER && SystemClock.uptimeMillis() - lastPageCloseAt > 2500) {
+                    web.evaluateJavascript(pageCall("back()"), new ValueCallback<String>() {
+                        public void onReceiveValue(String r) {
+                            if (r != null && r.contains("closed")) { lastPageCloseAt = SystemClock.uptimeMillis(); return; }
+                            pageBack();
+                        }
+                    });
+                }
+                else pageBack();
             }
             return true;
         }
@@ -1147,11 +1232,17 @@ public class MainActivity extends Activity {
 
         if (!cursorMode && BROWSER && (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER)) {
             if (down && e.getRepeatCount() == 0) {
-                web.evaluateJavascript(CENTER_JS, new ValueCallback<String>() {
+                web.evaluateJavascript(pageCall("center()"), new ValueCallback<String>() {
                     public void onReceiveValue(String r) {
                         if (r != null && r.contains("played")) { showHud("▶  Play"); return; }
                         if (r != null && r.contains("paused")) { showHud("❚❚  Pause"); return; }
-                        if (r != null && r.contains("clicked")) return;
+                        Matcher m = r == null ? null : Pattern.compile("tap:(-?\\d+),(-?\\d+)").matcher(r);
+                        if (m != null && m.find()) {
+                            int[] loc = new int[2];
+                            web.getLocationInWindow(loc);
+                            float x = Integer.parseInt(m.group(1)), y = Integer.parseInt(m.group(2));
+                            if (x >= 0 && y >= 0 && x < web.getWidth() && y < web.getHeight()) { tap(x, y); return; }
+                        }
                         long t = SystemClock.uptimeMillis();
                         web.dispatchKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, 0));
                         web.dispatchKeyEvent(new KeyEvent(t, t + 40, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER, 0));
@@ -1165,10 +1256,13 @@ public class MainActivity extends Activity {
         // player, which may use the arrows for volume or seeking) never receives the arrow keys.
         if (!cursorMode && BROWSER && (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN
                 || k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT)) {
-            if (down) {
+            if (down && (e.getRepeatCount() == 0 || SystemClock.uptimeMillis() - navSentAt > 600 || !navBusy)) {
                 char d = k == KeyEvent.KEYCODE_DPAD_UP ? 'u' : k == KeyEvent.KEYCODE_DPAD_DOWN ? 'd' : k == KeyEvent.KEYCODE_DPAD_LEFT ? 'l' : 'r';
-                web.evaluateJavascript(navJs(d), new ValueCallback<String>() {
+                navBusy = true;
+                navSentAt = SystemClock.uptimeMillis();
+                web.evaluateJavascript(pageCall("nav('" + d + "')"), new ValueCallback<String>() {
                     public void onReceiveValue(String r) {
+                        navBusy = false;
                         if (r == null || !r.contains("pass")) return;
                         long t = SystemClock.uptimeMillis();
                         web.dispatchKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, k, 0));
@@ -1212,6 +1306,12 @@ public class MainActivity extends Activity {
                 return true;
         }
         return super.dispatchKeyEvent(e);
+    }
+
+    long lastPageCloseAt = 0;
+    void pageBack() {
+        lastPageCloseAt = 0;
+        if (web.canGoBack()) web.goBack(); else confirmExit();
     }
 
     void confirmExit() {
