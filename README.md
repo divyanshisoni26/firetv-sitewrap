@@ -31,8 +31,8 @@ The **browser build** (`browser` option below) also remembers the last page you 
 
 ```bash
 sudo apt install aapt apksigner zipalign dalvik-exchange libandroid-23-java python3-pil default-jdk-headless
-./build.sh "YouTube TV" "https://www.youtube.com/tv" dpad
-URLBAR=true ./build.sh "Browser" "https://www.google.com" dpad   # address bar + remembers last page
+bash build.sh "YouTube TV" "https://www.youtube.com/tv" dpad
+URLBAR=true bash build.sh "Browser" "https://www.google.com" dpad   # address bar + remembers last page
 ```
 
 The APK is written to `out/`. A signing key is generated on first build in `keys/` (keep it if you want to update installed apps later; it is git-ignored).
