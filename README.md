@@ -6,7 +6,7 @@ No Android Studio and no Gradle: one small shell script builds a signed APK, and
 
 ## What you get
 
-- **Animated northern-lights intro**, a loading bar in the site's own colours, and a **"can't reach the site" page** with Try again / Home / Exit that reloads by itself when the network comes back.
+- **Animated northern-lights intro** that stays up until the site has drawn its content, a loading bar in the site's own colours, and a **"can't reach the site" page** with Try again / Home / Exit that reloads by itself when the network comes back.
 - **Slide-in menu** (press **Menu**): home, back / forward, reload, remote mode, text size, sleep timer, ad blocking, check for updates, clear cookies & data, exit.
 - **Remembers the last page** you were on.
 - **Screen stays on only while a video plays**, so the Fire TV screensaver still works on menus.
@@ -22,7 +22,7 @@ No Android Studio and no Gradle: one small shell script builds a signed APK, and
 | Arrow keys / Centre | Move between items / click, using the site's own TV navigation |
 | Menu | Open the menu |
 | Hold Menu | Switch between D-pad mode and the mouse-style pointer |
-| Back | Close the menu, exit fullscreen video, go back a page; press twice to exit |
+| Back | Close the menu, exit fullscreen video, go back a page (with no pages left: the site's home page); on the home page, press twice to exit |
 | Play/Pause | Play or pause the page's video |
 | Rewind / Fast-forward | Skip 10 s back / forward (with the pointer: scroll the page) |
 | Previous / Next | Jump to start / end of the video |

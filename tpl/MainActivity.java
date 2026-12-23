@@ -160,6 +160,21 @@ public class MainActivity extends Activity {
         web.evaluateJavascript(pageCall("sweep()"), null);
         hnd.postDelayed(this, 2500);
     }};
+    // The page counts as ready once it has drawn real content (many sites build it with JavaScript
+    // after the page itself has loaded, leaving a blank screen in between).
+    static final String READY_JS = "(function(){var b=document.body;if(!b||document.readyState==='loading')return false;"
+        + "var n=0,els=b.querySelectorAll('img,video,canvas,svg,a,button,h1,h2,h3,h4,p,li,input');"
+        + "for(var i=0;i<els.length&&n<6;i++){var r=els[i].getBoundingClientRect();if(r.width>12&&r.height>12&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth)n++;}"
+        + "return n>=6||(b.innerText||'').trim().length>300;})()";
+    final Runnable readyPoll = new Runnable() { public void run() {
+        if (splash == null || splash.getVisibility() != View.VISIBLE) return;
+        web.evaluateJavascript(READY_JS, new ValueCallback<String>() {
+            public void onReceiveValue(String r) {
+                if ("true".equals(r)) hnd.postDelayed(new Runnable() { public void run() { hideSplash(); } }, 300);
+                else hnd.postDelayed(readyPoll, 300);
+            }
+        });
+    }};
     final Runnable sleepRun = new Runnable() { public void run() {
         web.evaluateJavascript(PAUSE_ALL_JS, null);
         showHud("Sleep timer: goodbye");
@@ -223,7 +238,7 @@ public class MainActivity extends Activity {
         web.loadUrl(start);
 
         // Hide the splash after the first page, or after 12 s at most.
-        hnd.postDelayed(new Runnable() { public void run() { hideSplash(); } }, 12000);
+        hnd.postDelayed(new Runnable() { public void run() { hideSplash(); } }, 20000);   // never longer than 20 s
         if (!UPDATE_REPO.isEmpty() && System.currentTimeMillis() - prefs.getLong("updChecked", 0) > 12 * 3600 * 1000L)
             hnd.postDelayed(new Runnable() { public void run() { checkUpdate(false); } }, 8000);
     }
@@ -899,7 +914,8 @@ public class MainActivity extends Activity {
             loadBar.finish();
             if (!mainFrameFailed) {
                 firstLoadDone = true;
-                hnd.postDelayed(new Runnable() { public void run() { hideSplash(); } }, 250);
+                hnd.removeCallbacks(readyPoll);
+                hnd.post(readyPoll);
             }
             v.evaluateJavascript(pageCall(BROWSER ? "sweep()" : "noPip()"), null);
         }
@@ -1311,8 +1327,19 @@ public class MainActivity extends Activity {
     long lastPageCloseAt = 0;
     void pageBack() {
         lastPageCloseAt = 0;
-        if (web.canGoBack()) web.goBack(); else confirmExit();
+        if (web.canGoBack()) { web.goBack(); return; }
+        // No history (e.g. the app reopened on the last page you watched): go to the home page first.
+        if (!isHome(web.getUrl())) { web.loadUrl(START_URL); showHud("⌂  Home"); return; }
+        confirmExit();
     }
+
+    static String norm(String u) {
+        if (u == null) return "";
+        u = u.replaceFirst("^https?://(www\\.)?", "").replaceFirst("#.*$", "");
+        while (u.endsWith("/")) u = u.substring(0, u.length() - 1);
+        return u.toLowerCase();
+    }
+    static boolean isHome(String u) { return norm(u).equals(norm(START_URL)); }
 
     void confirmExit() {
         long now = SystemClock.uptimeMillis();
