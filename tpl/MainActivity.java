@@ -1252,6 +1252,7 @@ public class MainActivity extends Activity {
                     public void onReceiveValue(String r) {
                         if (r != null && r.contains("played")) { showHud("▶  Play"); return; }
                         if (r != null && r.contains("paused")) { showHud("❚❚  Pause"); return; }
+                        if (r != null && r.contains("clicked")) return;
                         Matcher m = r == null ? null : Pattern.compile("tap:(-?\\d+),(-?\\d+)").matcher(r);
                         if (m != null && m.find()) {
                             int[] loc = new int[2];

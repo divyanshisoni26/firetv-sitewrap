@@ -77,9 +77,23 @@
     return true;
   }
 
-  // Tell the page the "mouse" moved here, so video players show their controls.
-  function wake(x, y) {
-    var t = document.elementFromPoint(x, y) || document.body;
+  // Is a video player on screen (a visible <video> covering a good part of the screen)?
+  function playerOnScreen() {
+    var v = document.querySelectorAll('video');
+    for (var i = 0; i < v.length; i++) {
+      var r = rect(v[i]);
+      var w = Math.min(r.right, innerWidth) - Math.max(r.left, 0), h = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0);
+      if (w > 0 && h > 0 && w * h > innerWidth * innerHeight * 0.25) return true;
+    }
+    return false;
+  }
+
+  // Tell a video player the "mouse" moved, so it shows its controls. Only while a player is on
+  // screen: elsewhere, sites treat it as hovering and open preview pop-ups over the cards.
+  function wake(x, y, target) {
+    if (!playerOnScreen()) return;
+    x = Math.min(Math.max(x, 1), innerWidth - 2); y = Math.min(Math.max(y, 1), innerHeight - 2);
+    var t = target || document.elementFromPoint(x, y) || document.body;
     var opts = { bubbles: true, cancelable: true, clientX: x, clientY: y, view: window };
     try { t.dispatchEvent(window.PointerEvent ? new PointerEvent('pointermove', opts) : new MouseEvent('mousemove', opts)); } catch (e) {}
     try { t.dispatchEvent(new MouseEvent('mousemove', opts)); } catch (e) {}
@@ -116,7 +130,7 @@
     if (r.top < 60 || r.bottom > innerHeight - 60 || r.left < 0 || r.right > innerWidth)
       e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
     r = rect(e);
-    wake((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+    wake((r.left + r.right) / 2, (r.top + r.bottom) / 2, e);
   }
 
   // Move focus to the nearest item in direction d ('u','d','l','r').
@@ -130,7 +144,7 @@
           (a.type || 'text') !== 'range') return 'pass';
     }
     var vw = innerWidth, vh = innerHeight;
-    if (a) { var ar = rect(a); wake((ar.left + ar.right) / 2, (ar.top + ar.bottom) / 2); } else wake(vw / 2, vh / 2);
+    if (a) { var ar = rect(a); wake((ar.left + ar.right) / 2, (ar.top + ar.bottom) / 2, a); } else wake(vw / 2, vh / 2);
 
     var ov = openOverlay();
     if (ov && a && !ov.contains(a)) { sw.prev = a; a = null; }   // a menu opened: go into it
@@ -199,7 +213,10 @@
     if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) { f.scrollIntoView({ block: 'center' }); r = rect(f); }
     var x = Math.min(Math.max((r.left + r.right) / 2, r.left + 2), innerWidth - 2);
     var y = Math.min(Math.max((r.top + r.bottom) / 2, r.top + 2), innerHeight - 2);
-    wake(x, y);
+    // Something else on top of the item (e.g. a pop-up): click the item itself instead of tapping.
+    var hit = document.elementFromPoint(x, y);
+    if (hit && hit !== f && !f.contains(hit) && !hit.contains(f)) { f.click(); return 'clicked'; }
+    wake(x, y, f);
     var vv = window.visualViewport, scale = (vv ? vv.scale : 1) * (window.devicePixelRatio || 1);
     var ox = vv ? vv.offsetLeft : 0, oy = vv ? vv.offsetTop : 0;
     return 'tap:' + Math.round((x - ox) * scale) + ',' + Math.round((y - oy) * scale);
