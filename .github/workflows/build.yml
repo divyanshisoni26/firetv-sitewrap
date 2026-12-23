@@ -1,0 +1,41 @@
+name: Build a website app (APK)
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: "App name shown on the TV (e.g. YouTube TV)"
+        required: true
+      url:
+        description: "Website to open (e.g. https://www.youtube.com/tv)"
+        required: true
+      mode:
+        description: "Remote mode at start"
+        required: true
+        default: dpad
+        type: choice
+        options: [dpad, cursor]
+      browser:
+        description: "Add address bar + remember last page (hold Menu to type an address)"
+        required: true
+        default: false
+        type: boolean
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Android build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y aapt apksigner zipalign dalvik-exchange libandroid-23-java python3-pil
+      - name: Build
+        env:
+          URLBAR: ${{ inputs.browser }}
+          APP_NAME: ${{ inputs.name }}
+          APP_URL: ${{ inputs.url }}
+          APP_MODE: ${{ inputs.mode }}
+        run: bash build.sh "$APP_NAME" "$APP_URL" "$APP_MODE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: out/*.apk
