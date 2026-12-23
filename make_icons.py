@@ -97,7 +97,19 @@ def icon_candidates(site_url):
 
 
 def find_logo(site_url, icon_url):
-    urls = [icon_url] if icon_url else icon_candidates(site_url) if site_url else []
+    if icon_url:
+        try:
+            data, _ = fetch(icon_url)
+            im = load_image(data)
+        except Exception as e:
+            im, data = None, str(e)
+        if im is not None:
+            log("using icon %s (%dx%d)" % (icon_url, im.size[0], im.size[1]))
+            return im
+        # Shown as a warning on the GitHub Actions run page.
+        print("::warning::Icon link did not give a usable image (%s): %s. Using the site's own icon instead."
+              % (icon_url, data if isinstance(data, str) else "not a PNG/JPG/ICO, or smaller than 32 px"), file=sys.stderr)
+    urls = icon_candidates(site_url) if site_url else []
     for u in urls:
         try:
             data, _ = fetch(u)
@@ -117,7 +129,8 @@ def dominant(im):
     small = im.resize((48, 48))
     best, score = None, -1
     buckets = {}
-    for r, g, b, a in small.getdata():
+    pixels = small.get_flattened_data() if hasattr(small, "get_flattened_data") else small.getdata()
+    for r, g, b, a in pixels:
         if a < 128:
             continue
         h, l, s = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
