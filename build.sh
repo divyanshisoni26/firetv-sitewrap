@@ -8,7 +8,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 SLUG=$(echo "$NAME" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9\n' '_' | sed 's/_*$//')
 PKG="com.sitewrap.$SLUG"
 ANDROID_JAR=/usr/lib/android-sdk/platforms/android-23/android.jar
-W="$HERE/work/$SLUG"; rm -rf "$W"; mkdir -p "$W/res/drawable" "$W/src/com/sitewrap/app" "$W/cls" "$HERE/out"
+W="$HERE/work/$SLUG"; rm -rf "$W"; mkdir -p "$W/res/drawable" "$W/src/com/sitewrap/app" "$W/cls" "$HERE/out" "$HERE/keys"
 CURSOR=true; UAEXTRA=""; URLBAR=${URLBAR:-false}
 [ "$MODE" = "dpad" ] && CURSOR=false
 python3 "$HERE/make_icons.py" "$NAME" "$W/res/drawable"
