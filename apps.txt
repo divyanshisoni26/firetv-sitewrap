@@ -1,0 +1,9 @@
+# Apps built by the "Build all apps" workflow. One per line:
+#   App Name | https://site.example | options
+# Options (all optional): mode=dpad|cursor  browser=true|false  agent=tv|desktop|mobile
+#                         zoom=100  lock=true|false  adblock=true|false  icon=https://image.png
+#
+# Examples (remove the # to build them):
+# YouTube TV | https://www.youtube.com/tv | mode=dpad
+# Browser    | https://www.google.com     | browser=true adblock=true
+# Wikipedia  | https://www.wikipedia.org  | agent=desktop zoom=130 lock=true

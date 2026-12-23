@@ -1,0 +1,44 @@
+name: Build all apps (apps.txt)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [apps.txt]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the list
+        id: list
+        run: |
+          if grep -q -v -E '^\s*(#|$)' apps.txt; then echo "has_apps=true" >> "$GITHUB_OUTPUT"
+          else echo "::notice::apps.txt lists no apps yet. Add a line like: My App | https://example.com"; fi
+      - name: Install Android build tools
+        if: steps.list.outputs.has_apps == 'true'
+        run: bash ci/install-tools.sh
+      - name: Build
+        if: steps.list.outputs.has_apps == 'true'
+        env:
+          UPDATE_REPO: ${{ github.repository }}
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::warning::No KEYSTORE_B64 secret: these APKs are signed with a throwaway key. See README > Signing key."
+          fi
+          bash ci/build-list.sh apps.txt
+      - uses: actions/upload-artifact@v4
+        if: steps.list.outputs.has_apps == 'true'
+        with:
+          name: apks
+          path: out/*.apk
+          if-no-files-found: error
+      - name: Publish
+        if: steps.list.outputs.has_apps == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash ci/publish.sh

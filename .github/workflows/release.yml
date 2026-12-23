@@ -6,13 +6,13 @@ permissions:
   contents: write
 jobs:
   apks:
+    # app-<slug> releases hold single apps published by the build workflows
+    if: ${{ !startsWith(github.event.release.tag_name, 'app-') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Install Android build tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y aapt apksigner zipalign dalvik-exchange libandroid-23-java python3-pil fonts-dejavu-core
+        run: bash ci/install-tools.sh
       - name: Build example apps
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}

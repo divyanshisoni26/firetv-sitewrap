@@ -3,7 +3,13 @@
 # Builds out/<slug>.apk  (needs: aapt zipalign apksigner dalvik-exchange javac keytool, python3-pil)
 #
 # Optional environment:
-#   URLBAR=true            address bar (hold Menu) + remember last page
+#   URLBAR=true            browser build: address bar, bookmarks, D-pad focus helpers
+#   AGENT=tv|desktop|mobile  how the site sees the device (default: tv)
+#   ZOOM=100               text size in percent (75-200)
+#   LOCK=true              keep the app on the starting website (links elsewhere are blocked)
+#   ADBLOCK=true           block common ad and tracker servers
+#   ICON_URL=https://...   image to use as the icon (default: the site's own icon)
+#   UPDATE_REPO=owner/repo GitHub repo whose app-<slug> release the app checks for updates
 #   KEYSTORE_B64           base64 of a .jks keystore to sign with (for CI; keeps the same key between builds)
 #   KEYSTORE_PASS          keystore/key password (default: sitewrap)
 #   KEY_ALIAS              key alias (default: sw)
@@ -16,6 +22,20 @@ case "$URL" in http://*|https://*) ;; *) echo "error: URL must start with http:/
 case "$MODE" in dpad) CURSOR=false ;; cursor) CURSOR=true ;; *) echo "error: mode must be dpad or cursor" >&2; exit 1 ;; esac
 URLBAR="${URLBAR:-false}"
 case "$URLBAR" in true|false) ;; *) echo "error: URLBAR must be true or false" >&2; exit 1 ;; esac
+AGENT="${AGENT:-tv}"; ZOOM="${ZOOM:-100}"; LOCK="${LOCK:-false}"; ADBLOCK="${ADBLOCK:-false}"
+ICON_URL="${ICON_URL:-}"; UPDATE_REPO="${UPDATE_REPO:-}"
+for v in LOCK ADBLOCK; do
+    case "${!v}" in true|false) ;; *) echo "error: $v must be true or false" >&2; exit 1 ;; esac
+done
+case "$AGENT" in
+    tv)      UA="Mozilla/5.0 (Linux; Android 11; AFTKRT) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36" ;;
+    desktop) UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36" ;;
+    mobile)  UA="Mozilla/5.0 (Linux; Android 11; Pixel 5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36" ;;
+    *) echo "error: AGENT must be tv, desktop or mobile" >&2; exit 1 ;;
+esac
+case "$ZOOM" in ''|*[!0-9]*) echo "error: ZOOM must be a number" >&2; exit 1 ;; esac
+[ "$ZOOM" -ge 50 ] && [ "$ZOOM" -le 300 ] || { echo "error: ZOOM must be between 50 and 300" >&2; exit 1; }
+case "$UPDATE_REPO" in ""|*/*) ;; *) echo "error: UPDATE_REPO must look like owner/repo" >&2; exit 1 ;; esac
 KEYSTORE_PASS="${KEYSTORE_PASS:-sitewrap}"
 KEY_ALIAS="${KEY_ALIAS:-sw}"
 
@@ -28,16 +48,21 @@ ANDROID_JAR="${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.ja
 [ -f "$ANDROID_JAR" ] || { echo "error: $ANDROID_JAR not found (install libandroid-23-java)" >&2; exit 1; }
 
 W="$HERE/work/$SLUG"; rm -rf "$W"
-mkdir -p "$W/res/drawable" "$W/src/com/sitewrap/app" "$W/cls" "$HERE/out" "$HERE/keys"
+mkdir -p "$W/res/drawable-xhdpi" "$W/src/com/sitewrap/app" "$W/cls" "$HERE/out" "$HERE/keys"
 
-python3 "$HERE/make_icons.py" "$NAME" "$W/res/drawable"
+# Icon + banner from the site's own logo (or ICON_URL); prints the accent colour for the UI.
+ACCENT=$(python3 "$HERE/make_icons.py" "$NAME" "$W/res/drawable-xhdpi" "$URL" "$ICON_URL")
 
 # Fill templates with proper escaping (sed would mangle &, |, \ and quotes).
 VERSION_CODE=$(( $(date +%s) / 60 ))
-python3 - "$HERE/tpl" "$W" "$PKG" "$NAME" "$URL" "$CURSOR" "$URLBAR" "$VERSION_CODE" <<'PY'
+VERSION_NAME=$(date -u +%Y.%m.%d.%H%M)
+UPDATE_TAG="app-$SLUG"
+python3 - "$HERE/tpl" "$W" "$PKG" "$NAME" "$URL" "$CURSOR" "$URLBAR" "$VERSION_CODE" "$VERSION_NAME" \
+    "$UA" "$ZOOM" "$LOCK" "$ADBLOCK" "$UPDATE_REPO" "$UPDATE_TAG" "$ACCENT" <<'PY'
 import sys
 from xml.sax.saxutils import escape
-tpl, w, pkg, name, url, cursor, urlbar, vcode = sys.argv[1:]
+(tpl, w, pkg, name, url, cursor, urlbar, vcode, vname,
+ ua, zoom, lock, adblock, repo, tag, accent) = sys.argv[1:]
 def java_str(s):
     out = []
     for ch in s:
@@ -57,9 +82,11 @@ def fill(src, dst, subs):
         t = t.replace(k, v)
     open(dst, 'w', encoding='utf-8').write(t)
 fill(tpl + '/AndroidManifest.xml', w + '/AndroidManifest.xml',
-     {'@PKG@': pkg, '@NAME@': xml_attr(name), '@VERSIONCODE@': vcode})
+     {'@PKG@': pkg, '@NAME@': xml_attr(name), '@VERSIONCODE@': vcode, '@VERSIONNAME@': vname})
 fill(tpl + '/MainActivity.java', w + '/src/com/sitewrap/app/MainActivity.java',
-     {'@URL@': java_str(url), '@CURSOR@': cursor, '@URLBAR@': urlbar})
+     {'@APPNAME@': java_str(name), '@URL@': java_str(url), '@CURSOR@': cursor, '@URLBAR@': urlbar,
+      '@UA@': java_str(ua), '@ZOOM@': zoom, '@LOCK@': lock, '@ADBLOCK@': adblock,
+      '@UPDATE_REPO@': java_str(repo), '@UPDATE_TAG@': java_str(tag), '@VERSIONCODE@': vcode, '@ACCENT@': accent})
 PY
 
 # Run a step, show its output minus noise, and stop the build if it fails.
@@ -91,4 +118,6 @@ export KEYSTORE_PASS
 run apksigner sign --ks "$KS" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASS --key-pass env:KEYSTORE_PASS \
     --out "$HERE/out/$SLUG.apk" "$W/aligned.apk"
 rm -f "$W/release.jks"
-echo "built: $HERE/out/$SLUG.apk  (package $PKG)"
+# One line per build, used by ci/publish.sh: slug, version code, app name.
+printf '%s\t%s\t%s\n' "$SLUG" "$VERSION_CODE" "$NAME" >> "$HERE/out/builds.tsv"
+echo "built: $HERE/out/$SLUG.apk  (package $PKG, version $VERSION_NAME)"
