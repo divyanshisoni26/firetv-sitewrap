@@ -19,7 +19,7 @@ No Android Studio and no Gradle: one small shell script builds a signed APK, and
 
 | Button | Action |
 |---|---|
-| Arrow keys / Centre | Move between items / click, using the site's own TV navigation. While a video player is on screen the app moves between the player's buttons itself, so the player can't use the arrows to skip or change the volume |
+| Arrow keys / Centre | Move between items / click, using the site's own TV navigation. While a video player is on screen the app moves between the player's buttons itself, so the player can't use the arrows to skip or change the volume. About 3.5 s after you stop pressing buttons during playback the controls fade away; the next press brings them back on the same button |
 | Menu | Open the menu |
 | Hold Menu | Switch between D-pad mode and the mouse-style pointer |
 | Back | Close the menu, exit fullscreen video, go back a page (with no pages left: the site's home page); on the home page, press twice to exit |
@@ -69,7 +69,7 @@ Browser    | https://www.google.com     | browser=true adblock=true
 Wikipedia  | https://www.wikipedia.org  | agent=desktop zoom=130 lock=true
 ```
 
-Options: `mode=dpad|cursor  browser=true|false  agent=tv|desktop|mobile  zoom=100  lock=true|false  adblock=true|false  icon=https://...`
+Options: `mode=dpad|cursor  browser=true|false  agent=tv|desktop|mobile  zoom=100  lock=true|false  adblock=true|false  icon=https://...  sound=https://.../intro.mp3`
 
 ## Install on the Fire TV
 
@@ -124,6 +124,22 @@ bash ci/build-list.sh apps.txt      # every app in the list
 ```
 
 The APK is written to `out/`. Options are environment variables: `URLBAR`, `AGENT`, `ZOOM`, `LOCK`, `ADBLOCK`, `ICON_URL`, `UPDATE_REPO` (see the top of [`build.sh`](build.sh)), plus `KEYSTORE_B64` / `KEYSTORE_PASS` / `KEY_ALIAS` for the signing key.
+
+## Build on a Mac (or any computer with Docker)
+
+Builds inside Docker and signs with your own key, so nothing goes to GitHub. Use this for files you don't want in a public repo, such as your own intro sound.
+
+```bash
+bash ci/local-build.sh "Genius" "https://example.com"
+INTRO_SOUND=~/Downloads/intro.mp3 bash ci/local-build.sh "Genius" "https://example.com"
+adb install -r out/genius.apk
+```
+
+It asks for your key's password (key: `~/sitewrap.jks`, or set `KEYSTORE=`). The other options are the same environment variables as `build.sh`.
+
+## Custom intro sound
+
+`INTRO_SOUND` (a file or a link; `.mp3`, `.ogg`, `.wav` or `.m4a`, up to 5 MB) replaces the built-in opening sound. It plays while the northern lights are on screen and fades out when the site appears, so a long song is cut short smoothly. The menu's **Intro sound** switch turns it off. Only use sounds you have the rights to.
 
 ## Limits
 

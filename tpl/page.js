@@ -136,6 +136,38 @@
     return open;
   }
 
+  // While a video plays, let go of the selected player button after a few idle seconds so the
+  // player can fade its controls out (many keep them up while one of their buttons has focus).
+  // The next arrow press brings the controls back on the same button without moving.
+  var idleTimer = null;
+  sw.parked = null;
+  function anyPlaying() {
+    var v = document.querySelectorAll('video');
+    for (var i = 0; i < v.length; i++) if (!v[i].paused && !v[i].ended) return true;
+    return false;
+  }
+  function armIdle() {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(park, 3500);
+  }
+  function park() {
+    var f = document.querySelector('[data-sw-focus]');
+    if (!f || !playerOnScreen()) return;
+    if (!anyPlaying()) { armIdle(); return; }   // paused: keep the controls, check again later
+    sw.parked = f;
+    mark(null);
+    try { f.blur(); } catch (e) {}
+    // tell the player the "mouse" left
+    var r = rect(f), opts = { bubbles: true, cancelable: true, clientX: r.left, clientY: r.top, relatedTarget: null, view: window };
+    try { f.dispatchEvent(new MouseEvent('mouseout', opts)); } catch (e) {}
+    try { if (window.PointerEvent) f.dispatchEvent(new PointerEvent('pointerout', opts)); } catch (e) {}
+    for (var n = f; n && n !== document.documentElement; n = n.parentElement) {
+      try { n.dispatchEvent(new MouseEvent('mouseleave', { bubbles: false, relatedTarget: null })); } catch (e) {}
+      try { if (window.PointerEvent) n.dispatchEvent(new PointerEvent('pointerleave', { bubbles: false })); } catch (e) {}
+    }
+    if (document.activeElement && document.activeElement !== document.body) try { document.activeElement.blur(); } catch (e) {}
+  }
+
   function current() {
     var a = document.querySelector('[data-sw-focus]');
     var f = document.activeElement;
@@ -167,6 +199,13 @@
     style();
     act('nav ' + d);
     var a = current();
+    // Controls were faded out: the first press only brings them back, on the same button.
+    if (!a && sw.parked && document.contains(sw.parked) && playerOnScreen()) {
+      var p = sw.parked; sw.parked = null;
+      focusEl(p); armIdle();
+      return 'moved';
+    }
+    sw.parked = null;
     if (a && editable(a) && (d === 'l' || d === 'r')) { sw.letKeysUntil = Date.now() + 600; return 'pass'; }
     var vw = innerWidth, vh = innerHeight;
     if (a) { var ar = rect(a); wake((ar.left + ar.right) / 2, (ar.top + ar.bottom) / 2, a); } else wake(vw / 2, vh / 2);
@@ -210,7 +249,7 @@
       var s = p + o * 3 + (o > 0 ? 40 : 0) + Math.abs((d === 'd' || d === 'u') ? px - cx : py - cy) * 0.05;
       if (s < bs) { bs = s; bp = p; best = pool[k].e; }
     }
-    if (best && (bp < vh * 0.95 || !a)) { focusEl(best); return 'moved'; }
+    if (best && (bp < vh * 0.95 || !a)) { focusEl(best); if (playerOnScreen()) armIdle(); return 'moved'; }
 
     var dy = d === 'd' ? vh * 0.45 : d === 'u' ? -vh * 0.45 : 0, dx = d === 'r' ? vw * 0.45 : d === 'l' ? -vw * 0.45 : 0;
     var y0 = scrollY, x0 = scrollX;
@@ -229,6 +268,9 @@
   // Centre from the remote: in a video player (or browser build) the app clicks; otherwise 'site'.
   sw.ok = function (appNav) {
     sw.appNav = !!appNav;
+    if (!appNav && playerOnScreen() && !document.querySelector('[data-sw-focus]') && sw.parked && document.contains(sw.parked)) {
+      var p = sw.parked; sw.parked = null; focusEl(p); armIdle(); return 'clicked';   // just show the controls
+    }
     if (appNav || (playerOnScreen() && document.querySelector('[data-sw-focus]'))) return sw.center();
     return 'site';
   };
@@ -245,6 +287,7 @@
   // Centre: returns 'tap:x,y' (screen pixels for the app to tap, a real user tap), 'played'/'paused', or 'pass'.
   sw.center = function () {
     act('center');
+    if (playerOnScreen()) armIdle();
     var f = current();
     if (!f) return toggleVideo() || 'pass';
     var tag = (f.tagName || '').toUpperCase();

@@ -248,6 +248,7 @@ public class MainActivity extends Activity {
         super.onPause();
         hnd.removeCallbacks(videoPoll);
         hnd.removeCallbacks(focusPoll);
+        stopIntroSound();
         String u = web.getUrl();
         if (u != null && (u.startsWith("http://") || u.startsWith("https://")) && !mainFrameFailed)
             prefs.edit().putString("last", u).apply();
@@ -386,6 +387,7 @@ public class MainActivity extends Activity {
             hnd.postDelayed(new Runnable() { public void run() { hideSplash(); } }, left);
             return;
         }
+        fadeIntroSound();
         splash.animate().alpha(0f).scaleX(1.06f).scaleY(1.06f).setDuration(600).setListener(new AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(Animator a) { splash.setVisibility(View.GONE); }
         }).start();
@@ -1031,7 +1033,25 @@ public class MainActivity extends Activity {
         return pcm;
     }
 
+    android.media.MediaPlayer introPlayer;
+
+    // A custom sound built in (INTRO_SOUND) plays instead of the generated one, and fades out when the intro ends.
     void playIntroSound() {
+        stopIntroSound();
+        int id = getResources().getIdentifier("intro", "raw", getPackageName());
+        if (id != 0) {
+            try {
+                introPlayer = android.media.MediaPlayer.create(this, id);
+                if (introPlayer != null) {
+                    introPlayer.start();
+                    // never longer than the intro plus a little, even if the page is already loaded
+                    hnd.postDelayed(new Runnable() { public void run() {
+                        if (splash == null || splash.getVisibility() != View.VISIBLE) fadeIntroSound();
+                    }}, INTRO_MS + 600);
+                }
+            } catch (Exception e) { }
+            return;
+        }
         new Thread(new Runnable() { public void run() {
             try {
                 int rate = 44100;
@@ -1047,6 +1067,28 @@ public class MainActivity extends Activity {
                 }}, 5600);
             } catch (Exception e) { }
         }}).start();
+    }
+
+    void fadeIntroSound() {
+        final android.media.MediaPlayer mp = introPlayer;
+        if (mp == null) return;
+        introPlayer = null;
+        ValueAnimator a = ValueAnimator.ofFloat(1f, 0f);
+        a.setDuration(1200);
+        a.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            public void onAnimationUpdate(ValueAnimator v) { try { float f = (Float) v.getAnimatedValue(); mp.setVolume(f, f); } catch (Exception e) { } }
+        });
+        a.addListener(new AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(Animator x) { try { mp.stop(); } catch (Exception e) { } mp.release(); }
+        });
+        a.start();
+    }
+
+    void stopIntroSound() {
+        if (introPlayer == null) return;
+        try { introPlayer.stop(); } catch (Exception e) { }
+        introPlayer.release();
+        introPlayer = null;
     }
 
     // ================================================================ custom views

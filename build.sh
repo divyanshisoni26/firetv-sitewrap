@@ -9,6 +9,7 @@
 #   LOCK=true              keep the app on the starting website (links elsewhere are blocked)
 #   ADBLOCK=true           block common ad and tracker servers
 #   ICON_URL=https://...   image to use as the icon (default: the site's own icon)
+#   INTRO_SOUND=file|url   your own intro sound (mp3/ogg/wav/m4a, up to 5 MB); default: the built-in one
 #   UPDATE_REPO=owner/repo GitHub repo whose app-<slug> release the app checks for updates
 #   KEYSTORE_B64           base64 of a .jks keystore to sign with (for CI; keeps the same key between builds)
 #   KEYSTORE_PASS          keystore/key password (default: sitewrap)
@@ -23,7 +24,7 @@ case "$MODE" in dpad) CURSOR=false ;; cursor) CURSOR=true ;; *) echo "error: mod
 URLBAR="${URLBAR:-false}"
 case "$URLBAR" in true|false) ;; *) echo "error: URLBAR must be true or false" >&2; exit 1 ;; esac
 AGENT="${AGENT:-tv}"; ZOOM="${ZOOM:-100}"; LOCK="${LOCK:-false}"; ADBLOCK="${ADBLOCK:-false}"
-ICON_URL="${ICON_URL:-}"; UPDATE_REPO="${UPDATE_REPO:-}"
+ICON_URL="${ICON_URL:-}"; UPDATE_REPO="${UPDATE_REPO:-}"; INTRO_SOUND="${INTRO_SOUND:-}"
 for v in LOCK ADBLOCK; do
     case "${!v}" in true|false) ;; *) echo "error: $v must be true or false" >&2; exit 1 ;; esac
 done
@@ -52,6 +53,30 @@ mkdir -p "$W/res/drawable-xhdpi" "$W/src/com/sitewrap/app" "$W/cls" "$HERE/out" 
 
 # Icon + banner from the site's own logo (or ICON_URL); prints the accent colour for the UI.
 ACCENT=$(python3 "$HERE/make_icons.py" "$NAME" "$W/res/drawable-xhdpi" "$URL" "$ICON_URL")
+
+# Optional custom intro sound -> res/raw/intro.<ext>
+if [ -n "$INTRO_SOUND" ]; then
+    python3 - "$INTRO_SOUND" "$W/res/raw" <<'PY2'
+import os, shutil, sys, urllib.parse, urllib.request
+src, dest = sys.argv[1], sys.argv[2]
+path = urllib.parse.urlparse(src).path if "://" in src else src
+ext = os.path.splitext(path)[1].lower()
+if ext not in (".mp3", ".ogg", ".wav", ".m4a"):
+    sys.exit("error: INTRO_SOUND must be an .mp3, .ogg, .wav or .m4a file")
+os.makedirs(dest, exist_ok=True)
+out = os.path.join(dest, "intro" + ext)
+if "://" in src:
+    req = urllib.request.Request(src, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=30) as r, open(out, "wb") as f:
+        f.write(r.read(5_000_001))
+else:
+    shutil.copyfile(src, out)
+size = os.path.getsize(out)
+if size > 5_000_000: sys.exit("error: INTRO_SOUND is larger than 5 MB")
+if size < 1000: sys.exit("error: INTRO_SOUND looks empty")
+print("intro sound: %s (%d KB)" % (os.path.basename(src), size // 1024), file=sys.stderr)
+PY2
+fi
 
 # Fill templates with proper escaping (sed would mangle &, |, \ and quotes).
 VERSION_CODE=$(( $(date +%s) / 60 ))
