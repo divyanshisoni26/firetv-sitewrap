@@ -9,6 +9,32 @@
     '[role=button],[role=link],[role=tab],[role=menuitem],[role=menuitemradio],[role=option],[role=switch],[role=checkbox],[role=radio],' +
     '[tabindex]:not([tabindex="-1"]),[contenteditable=""],[contenteditable=true],[data-sw]';
   var OVERLAY = '[role=dialog],[aria-modal=true],[role=menu],[role=listbox],dialog[open]';
+  var ARROWS = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, Up: 1, Down: 1, Left: 1, Right: 1 };
+  sw.passUntil = 0;   // set when the app deliberately sends an arrow key to a text box
+
+  // The app does the arrow-key navigation itself. If an arrow key reaches the page anyway, stop it
+  // here, before the site's own handlers (video players use Left/Right to skip 10 s, Up/Down for volume).
+  function editable(t) {
+    if (!t || !t.tagName) return false;
+    var tag = t.tagName.toUpperCase();
+    return t.isContentEditable || tag === 'TEXTAREA' || (tag === 'INPUT' && !/^(range|checkbox|radio|button|submit|reset|image|file|color)$/i.test(t.type || ''));
+  }
+  function guard(e) {
+    if (!ARROWS[e.key] && [37, 38, 39, 40].indexOf(e.keyCode) < 0) return;
+    if (Date.now() < sw.passUntil && editable(e.target)) return;
+    e.stopImmediatePropagation();
+    if (!editable(e.target)) e.preventDefault();
+    console.log('[sw] blocked ' + e.type + ' ' + e.key + ' on ' + ((e.target && e.target.tagName) || '?') + ' trusted=' + e.isTrusted);
+  }
+  ['keydown', 'keyup', 'keypress'].forEach(function (t) { window.addEventListener(t, guard, true); });
+
+  // Report seeks to the app's log (adb logcat -s sitewrap), to find where unexpected skips come from.
+  sw.lastAction = '';
+  document.addEventListener('seeking', function (e) {
+    var v = e.target;
+    console.log('[sw] seek to ' + Math.round(v.currentTime) + 's after "' + sw.lastAction + '" ' + Math.round(Date.now() - (sw.lastActionAt || 0)) + 'ms ago');
+  }, true);
+  function act(name) { sw.lastAction = name; sw.lastActionAt = Date.now(); }
 
   function style() {
     if (document.getElementById('sw-st')) return;
@@ -137,12 +163,9 @@
   // Returns 'moved', 'scrolled', 'none' or 'pass' (a text box wants Left/Right itself).
   sw.nav = function (d) {
     style();
+    act('nav ' + d);
     var a = current();
-    if (a) {
-      var tag = (a.tagName || '').toUpperCase();
-      if ((tag === 'INPUT' || tag === 'TEXTAREA' || a.isContentEditable) && (d === 'l' || d === 'r') &&
-          (a.type || 'text') !== 'range') return 'pass';
-    }
+    if (a && editable(a) && (d === 'l' || d === 'r')) { sw.passUntil = Date.now() + 600; return 'pass'; }
     var vw = innerWidth, vh = innerHeight;
     if (a) { var ar = rect(a); wake((ar.left + ar.right) / 2, (ar.top + ar.bottom) / 2, a); } else wake(vw / 2, vh / 2);
 
@@ -205,6 +228,7 @@
 
   // Centre: returns 'tap:x,y' (screen pixels for the app to tap, a real user tap), 'played'/'paused', or 'pass'.
   sw.center = function () {
+    act('center');
     var f = current();
     if (!f) return toggleVideo() || 'pass';
     var tag = (f.tagName || '').toUpperCase();

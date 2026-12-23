@@ -964,6 +964,11 @@ public class MainActivity extends Activity {
             updateFocus();
         }
         @Override public void onProgressChanged(WebView v, int p) { loadBar.progress(p); }
+        @Override public boolean onConsoleMessage(android.webkit.ConsoleMessage m) {
+            String t = m.message();
+            if (t != null && t.startsWith("[sw]")) android.util.Log.i("sitewrap", t);
+            return false;
+        }
     }
 
     // Keep the screen on only while something is playing, so the Fire TV screensaver still works.
@@ -983,44 +988,44 @@ public class MainActivity extends Activity {
     // ================================================================ intro sound
 
     // An original intro sound made in code (no audio file): a soft low boom, a shimmering chord
-    // that swells in, and four rising chime notes. About 3 s, to match the northern-lights intro.
+    // that swells in, rising chime notes and a final high shimmer. 5 seconds.
     static short[] introSound(int rate) {
-        int n = (int) (rate * 3.2);
+        int n = rate * 5;
         float[] out = new float[n];
         double twoPi = 2 * Math.PI;
         double ph = 0;
-        for (int i = 0; i < (int) (rate * 1.6); i++) {           // low boom, 95 -> 48 Hz
+        for (int i = 0; i < (int) (rate * 2.4); i++) {           // low boom, 95 -> 46 Hz
             double t = i / (double) rate;
-            double f = 48 + 47 * Math.exp(-t * 6);
+            double f = 46 + 49 * Math.exp(-t * 4.5);
             ph += twoPi * f / rate;
-            double env = Math.min(1.0, t / 0.012) * Math.exp(-t * 2.6);
+            double env = Math.min(1.0, t / 0.015) * Math.exp(-t * 1.8);
             out[i] += (float) (0.55 * env * Math.sin(ph));
         }
         double[] chord = {110.0, 164.81, 220.0, 277.18, 329.63, 493.88};
-        for (int k = 0; k < chord.length; k++) {                  // shimmering chord
+        for (int k = 0; k < chord.length; k++) {                  // shimmering chord: swell, hold, fade
             for (int s = -1; s <= 1; s += 2) {
                 double ff = chord[k] + s * 0.6 * (1 + k * 0.3);
-                for (int i = (int) (rate * 0.15); i < n; i++) {
-                    double t = i / (double) rate - 0.15;
-                    double att = Math.min(1.0, t / 0.9); att *= att;
-                    double rel = t < 1.9 ? 1.0 : Math.max(0.0, 1 - (t - 1.9) / 1.15);
-                    double trem = 0.85 + 0.15 * Math.sin(twoPi * (3.1 + k * 0.4) * t);
+                for (int i = (int) (rate * 0.2); i < n; i++) {
+                    double t = i / (double) rate - 0.2;
+                    double att = Math.min(1.0, t / 1.4); att *= att;
+                    double rel = t < 3.0 ? 1.0 : Math.max(0.0, 1 - (t - 3.0) / 1.7);
+                    double trem = 0.85 + 0.15 * Math.sin(twoPi * (2.6 + k * 0.35) * t);
                     out[i] += (float) (0.045 * att * rel * trem * Math.sin(twoPi * ff * t + k));
                 }
             }
         }
-        double[][] chimes = {{0.55, 659.25}, {0.72, 880.0}, {0.89, 1108.73}, {1.06, 1318.51}};
-        for (double[] c : chimes) {                               // rising chimes
+        double[][] chimes = {{0.8, 659.25, 1}, {1.05, 880.0, 1}, {1.3, 1108.73, 1}, {1.55, 1318.51, 1}, {2.7, 1760.0, 0.6}, {2.95, 2217.46, 0.45}};
+        for (double[] c : chimes) {                               // rising chimes, then a high shimmer
             int s0 = (int) (rate * c[0]);
-            for (int i = s0; i < Math.min(n, s0 + (int) (rate * 1.8)); i++) {
+            for (int i = s0; i < Math.min(n, s0 + (int) (rate * 2.2)); i++) {
                 double t = (i - s0) / (double) rate;
-                double env = Math.min(1.0, t / 0.004) * Math.exp(-t * 3.2);
-                out[i] += (float) (0.12 * env * (Math.sin(twoPi * c[1] * t) + 0.35 * Math.sin(twoPi * c[1] * 2.76 * t) * Math.exp(-t * 6)));
+                double env = Math.min(1.0, t / 0.004) * Math.exp(-t * 2.6);
+                out[i] += (float) (0.12 * c[2] * env * (Math.sin(twoPi * c[1] * t) + 0.35 * Math.sin(twoPi * c[1] * 2.76 * t) * Math.exp(-t * 6)));
             }
         }
         float peak = 1e-6f;
         for (float v : out) peak = Math.max(peak, Math.abs(v));
-        int fade = (int) (rate * 0.05);
+        int fade = (int) (rate * 0.3);
         short[] pcm = new short[n];
         for (int i = 0; i < n; i++) pcm[i] = (short) (32767 * 0.7f * out[i] / peak * Math.min(1f, (n - 1 - i) / (float) fade));
         return pcm;
@@ -1039,7 +1044,7 @@ public class MainActivity extends Activity {
                 hnd.postDelayed(new Runnable() { public void run() {
                     try { track.stop(); } catch (Exception e) { }
                     track.release();
-                }}, 3800);
+                }}, 5600);
             } catch (Exception e) { }
         }}).start();
     }
