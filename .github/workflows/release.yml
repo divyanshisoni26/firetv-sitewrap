@@ -12,9 +12,16 @@ jobs:
       - name: Install Android build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y aapt apksigner zipalign dalvik-exchange libandroid-23-java python3-pil
+          sudo apt-get install -y aapt apksigner zipalign dalvik-exchange libandroid-23-java python3-pil fonts-dejavu-core
       - name: Build example apps
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::warning::No KEYSTORE_B64 secret: release APKs use a throwaway key and cannot update earlier releases."
+          fi
           bash build.sh "YouTube TV" "https://www.youtube.com/tv" dpad
           URLBAR=true bash build.sh "Browser" "https://www.google.com" dpad
           mv out/youtube_tv.apk out/YouTubeTV.apk
@@ -22,4 +29,5 @@ jobs:
       - name: Upload to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" out/YouTubeTV.apk out/Browser.apk --clobber
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" out/YouTubeTV.apk out/Browser.apk --clobber

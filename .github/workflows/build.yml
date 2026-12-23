@@ -15,10 +15,12 @@ on:
         type: choice
         options: [dpad, cursor]
       browser:
-        description: "Add address bar + remember last page (hold Menu to type an address)"
+        description: "Browser build: address bar (hold Menu), remembers last page, D-pad helpers"
         required: true
         default: false
         type: boolean
+permissions:
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -27,15 +29,23 @@ jobs:
       - name: Install Android build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y aapt apksigner zipalign dalvik-exchange libandroid-23-java python3-pil
+          sudo apt-get install -y aapt apksigner zipalign dalvik-exchange libandroid-23-java python3-pil fonts-dejavu-core
       - name: Build
         env:
           URLBAR: ${{ inputs.browser }}
           APP_NAME: ${{ inputs.name }}
           APP_URL: ${{ inputs.url }}
           APP_MODE: ${{ inputs.mode }}
-        run: bash build.sh "$APP_NAME" "$APP_URL" "$APP_MODE"
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::warning::No KEYSTORE_B64 secret: this APK is signed with a throwaway key, so a later build cannot update it. See README > Signing key."
+          fi
+          bash build.sh "$APP_NAME" "$APP_URL" "$APP_MODE"
       - uses: actions/upload-artifact@v4
         with:
           name: apk
           path: out/*.apk
+          if-no-files-found: error
