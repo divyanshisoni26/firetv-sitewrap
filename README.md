@@ -23,7 +23,6 @@ The **browser build** (`browser` option in Actions, `URLBAR=true` locally) is me
 - **Hold Menu** to type an address or search.
 - It remembers the last page you visited.
 - Items that only look clickable are made selectable with the arrows and outlined in blue; Centre clicks the selected item, or plays/pauses the video if nothing is selected.
-- **Menu** cycles three modes: **Player** (Left / Right skip 10 s while a video plays), **Navigate** (arrows move between items) and **Cursor** (arrows move a dot, Centre clicks).
 
 ## Get an APK (no tools needed): GitHub Actions
 

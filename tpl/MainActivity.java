@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
     static final String START_URL = "@URL@";
     // true = start in mouse-cursor mode, false = start in native D-pad mode (for sites built for TVs)
     static final boolean CURSOR_DEFAULT = @CURSOR@;
-    // Browser build: address bar (hold Menu), remembers last page, focus helpers and player keys
+    // Browser build: address bar (hold Menu), remembers last page, and D-pad focus helpers
     static final boolean ALLOW_URL_BAR = @URLBAR@;
     static final String UA = "Mozilla/5.0 (Linux; Android 11; AFTKRT) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
@@ -43,8 +43,6 @@ public class MainActivity extends Activity {
     static String onVideo(String js) {
         return "(function(){var a=document.querySelectorAll('video'),v=null;for(var i=0;i<a.length;i++){if(!a[i].paused){v=a[i];break;}}if(!v)v=a[0];if(!v)return 'none';try{" + js + "}catch(e){}return 'ok';})()";
     }
-
-    static final String PLAYING_JS = "(function(){var a=document.querySelectorAll('video');for(var i=0;i<a.length;i++){if(!a[i].paused&&!a[i].ended)return true;}return false;})()";
 
     // Makes elements that only look clickable focusable with the D-pad, and outlines them when focused.
     static final String FOCUS_JS = "(function(){try{if(!document.getElementById('sw-st')){var st=document.createElement('style');st.id='sw-st';st.textContent='[data-sw]:focus{outline:4px solid #3ea6ff!important;outline-offset:2px!important}';(document.head||document.documentElement).appendChild(st);}"
@@ -60,15 +58,9 @@ public class MainActivity extends Activity {
     FsClient fsClient;
     final Handler hnd = new Handler();
     boolean cursorMode = CURSOR_DEFAULT;
-    boolean inFs = false, menuLong = false, videoPlaying = false, playerMode = true;
+    boolean inFs = false, menuLong = false;
     float cx, cy;
 
-    final Runnable playingPoll = new Runnable() { public void run() {
-        web.evaluateJavascript(PLAYING_JS, new ValueCallback<String>() {
-            public void onReceiveValue(String r) { videoPlaying = "true".equals(r); }
-        });
-        hnd.postDelayed(this, 800);
-    }};
     final Runnable focusPoll = new Runnable() { public void run() {
         web.evaluateJavascript(FOCUS_JS, null);
         hnd.postDelayed(this, 2500);
@@ -170,7 +162,7 @@ public class MainActivity extends Activity {
             if (last != null && last.length() > 0) start = last;
         }
         web.loadUrl(start);
-        Toast.makeText(this, ALLOW_URL_BAR ? "Hold MENU: address bar  |  MENU: change remote mode" : "MENU: switch cursor / D-pad mode", Toast.LENGTH_LONG).show();
+        Toast.makeText(this, ALLOW_URL_BAR ? "Hold MENU: address bar  |  MENU: cursor / D-pad mode" : "MENU: switch cursor / D-pad mode", Toast.LENGTH_LONG).show();
     }
 
     void askUrl() {
@@ -223,13 +215,10 @@ public class MainActivity extends Activity {
         if (am != null) am.adjustStreamVolume(AudioManager.STREAM_MUSIC, dir, AudioManager.FLAG_SHOW_UI);
     }
 
-    // Menu (short press) cycles modes. Plain build: D-pad <-> cursor. Browser build: player -> navigate -> cursor.
+    // Menu (short press) switches between D-pad mode and cursor mode.
     void nextMode() {
-        String msg;
-        if (!ALLOW_URL_BAR) { cursorMode = !cursorMode; msg = cursorMode ? "Cursor mode" : "D-pad mode"; }
-        else if (!cursorMode && playerMode) { playerMode = false; msg = "Navigate mode: arrows move between buttons"; }
-        else if (!cursorMode) { cursorMode = true; msg = "Cursor mode: arrows move a dot"; }
-        else { cursorMode = false; playerMode = true; msg = "Player mode: Left / Right skip 10 s while a video plays"; }
+        cursorMode = !cursorMode;
+        String msg = cursorMode ? "Cursor mode: arrows move a dot" : "D-pad mode: arrows move between items";
         cursor.invalidate();
         Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
     }
@@ -302,14 +291,6 @@ public class MainActivity extends Activity {
             return true;
         }
 
-        // Browser build, player mode: Left / Right skip while a video is playing.
-        if (!cursorMode && ALLOW_URL_BAR && playerMode && videoPlaying
-                && (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT)) {
-            if (down) web.evaluateJavascript(onVideo(k == KeyEvent.KEYCODE_DPAD_LEFT
-                    ? "v.currentTime=Math.max(0,v.currentTime-10);" : "v.currentTime=v.currentTime+10;"), null);
-            return true;
-        }
-
         if (!cursorMode) return super.dispatchKeyEvent(e);
 
         float step = 18 + Math.min(e.getRepeatCount(), 20) * 4;
@@ -347,7 +328,6 @@ public class MainActivity extends Activity {
 
     @Override protected void onPause() {
         super.onPause();
-        hnd.removeCallbacks(playingPoll);
         hnd.removeCallbacks(focusPoll);
         if (ALLOW_URL_BAR) {
             String u = web.getUrl();
@@ -362,9 +342,7 @@ public class MainActivity extends Activity {
         super.onResume();
         web.onResume();
         if (ALLOW_URL_BAR) {
-            hnd.removeCallbacks(playingPoll);
             hnd.removeCallbacks(focusPoll);
-            hnd.postDelayed(playingPoll, 1500);
             hnd.postDelayed(focusPoll, 2000);
         }
     }
