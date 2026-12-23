@@ -19,7 +19,7 @@ No Android Studio and no Gradle: one small shell script builds a signed APK, and
 
 | Button | Action |
 |---|---|
-| Arrow keys / Centre | Move between items / click, using the site's own TV navigation |
+| Arrow keys / Centre | Move between items / click, using the site's own TV navigation. While a video player is on screen the app moves between the player's buttons itself, so the player can't use the arrows to skip or change the volume |
 | Menu | Open the menu |
 | Hold Menu | Switch between D-pad mode and the mouse-style pointer |
 | Back | Close the menu, exit fullscreen video, go back a page (with no pages left: the site's home page); on the home page, press twice to exit |

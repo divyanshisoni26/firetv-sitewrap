@@ -10,10 +10,11 @@
     '[tabindex]:not([tabindex="-1"]),[contenteditable=""],[contenteditable=true],[data-sw]';
   var OVERLAY = '[role=dialog],[aria-modal=true],[role=menu],[role=listbox],dialog[open]';
   var ARROWS = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, Up: 1, Down: 1, Left: 1, Right: 1 };
-  sw.passUntil = 0;   // set when the app deliberately sends an arrow key to a text box
+  sw.letKeysUntil = 0;   // set when the app deliberately sends an arrow key on to the page
+  sw.appNav = false;     // browser build: the app navigates everywhere, not just in video players
 
-  // The app does the arrow-key navigation itself. If an arrow key reaches the page anyway, stop it
-  // here, before the site's own handlers (video players use Left/Right to skip 10 s, Up/Down for volume).
+  // When the app is navigating (browser build, or a video player on screen), arrow keys must not
+  // reach the site's own handlers: players use Left/Right to skip 10 s and Up/Down for volume.
   function editable(t) {
     if (!t || !t.tagName) return false;
     var tag = t.tagName.toUpperCase();
@@ -21,7 +22,8 @@
   }
   function guard(e) {
     if (!ARROWS[e.key] && [37, 38, 39, 40].indexOf(e.keyCode) < 0) return;
-    if (Date.now() < sw.passUntil && editable(e.target)) return;
+    if (Date.now() < sw.letKeysUntil) return;          // the app sent this key on purpose
+    if (!sw.appNav && !playerOnScreen()) return;        // the site's own navigation
     e.stopImmediatePropagation();
     if (!editable(e.target)) e.preventDefault();
     console.log('[sw] blocked ' + e.type + ' ' + e.key + ' on ' + ((e.target && e.target.tagName) || '?') + ' trusted=' + e.isTrusted);
@@ -165,7 +167,7 @@
     style();
     act('nav ' + d);
     var a = current();
-    if (a && editable(a) && (d === 'l' || d === 'r')) { sw.passUntil = Date.now() + 600; return 'pass'; }
+    if (a && editable(a) && (d === 'l' || d === 'r')) { sw.letKeysUntil = Date.now() + 600; return 'pass'; }
     var vw = innerWidth, vh = innerHeight;
     if (a) { var ar = rect(a); wake((ar.left + ar.right) / 2, (ar.top + ar.bottom) / 2, a); } else wake(vw / 2, vh / 2);
 
@@ -215,6 +217,20 @@
     window.scrollBy({ top: dy, left: dx, behavior: 'smooth' });
     return (dy > 0 && innerHeight + y0 < document.documentElement.scrollHeight - 2) || (dy < 0 && y0 > 0) ||
       (dx > 0 && innerWidth + x0 < document.documentElement.scrollWidth - 2) || (dx < 0 && x0 > 0) ? 'scrolled' : 'none';
+  };
+
+  // Arrow key from the remote. Returns what nav() returns, or 'site' (send the key to the site's own navigation).
+  sw.key = function (d, appNav) {
+    sw.appNav = !!appNav;
+    if (appNav || playerOnScreen()) { sw.letKeysUntil = 0; return sw.nav(d); }
+    sw.letKeysUntil = Date.now() + 600;
+    return 'site';
+  };
+  // Centre from the remote: in a video player (or browser build) the app clicks; otherwise 'site'.
+  sw.ok = function (appNav) {
+    sw.appNav = !!appNav;
+    if (appNav || (playerOnScreen() && document.querySelector('[data-sw-focus]'))) return sw.center();
+    return 'site';
   };
 
   function toggleVideo() {

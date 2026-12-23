@@ -1324,9 +1324,12 @@ public class MainActivity extends Activity {
             return true;
         }
 
-        if (!cursorMode && BROWSER && (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER)) {
+        // D-pad mode: the page script decides who handles each key. Browser build: the app navigates
+        // everywhere. Other apps: the site's own navigation, except while a video player is on screen,
+        // where the app moves between the player's buttons so the player can't use the arrows to skip.
+        if (!cursorMode && (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER)) {
             if (down && e.getRepeatCount() == 0) {
-                web.evaluateJavascript(pageCall("center()"), new ValueCallback<String>() {
+                web.evaluateJavascript(pageCall("ok(" + BROWSER + ")"), new ValueCallback<String>() {
                     public void onReceiveValue(String r) {
                         if (r != null && r.contains("played")) { showHud("▶  Play"); return; }
                         if (r != null && r.contains("paused")) { showHud("❚❚  Pause"); return; }
@@ -1347,18 +1350,17 @@ public class MainActivity extends Activity {
             return true;
         }
 
-        // Browser build, D-pad mode: the app moves between items itself, so the page (and its video
-        // player, which may use the arrows for volume or seeking) never receives the arrow keys.
-        if (!cursorMode && BROWSER && (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN
+        if (!cursorMode && (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN
                 || k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT)) {
             if (down && (e.getRepeatCount() == 0 || SystemClock.uptimeMillis() - navSentAt > 600 || !navBusy)) {
                 char d = k == KeyEvent.KEYCODE_DPAD_UP ? 'u' : k == KeyEvent.KEYCODE_DPAD_DOWN ? 'd' : k == KeyEvent.KEYCODE_DPAD_LEFT ? 'l' : 'r';
                 navBusy = true;
                 navSentAt = SystemClock.uptimeMillis();
-                web.evaluateJavascript(pageCall("nav('" + d + "')"), new ValueCallback<String>() {
+                web.evaluateJavascript(pageCall("key('" + d + "'," + BROWSER + ")"), new ValueCallback<String>() {
                     public void onReceiveValue(String r) {
                         navBusy = false;
-                        if (r == null || !r.contains("pass")) return;
+                        boolean toPage = r == null || "null".equals(r) ? !BROWSER : (r.contains("pass") || r.contains("site"));
+                        if (!toPage) return;
                         long t = SystemClock.uptimeMillis();
                         web.dispatchKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, k, 0));
                         web.dispatchKeyEvent(new KeyEvent(t, t + 40, KeyEvent.ACTION_UP, k, 0));
